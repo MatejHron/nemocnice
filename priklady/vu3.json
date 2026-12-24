@@ -1,0 +1,16 @@
+{
+  "lekari": ["Adam", "Barbora", "Cyril", "David", "Eva", "Filip", "Gabriela", "Hana"],
+  "dny": ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"],
+  "smeny": ["den", "noc"],
+  "pocet_lekaru": 2,
+  "pravidla": [
+    {"typ": "jedna_sluzba_denne"},
+    {"typ": "min_ze_skupiny", "lekari": ["Adam", "Barbora", "Cyril", "Gabriela"], "min_lekaru": 1},
+    {"typ": "povinny_partner", "lekar": "David", "partneri": ["Adam", "Gabriela"]},
+    {"typ": "nesmi_spolu", "lekari": ["Barbora", "Cyril"]},
+    {"typ": "nedostupny", "lekar": "Eva", "dny": ["Ut", "Ct"]},
+    {"typ": "nedostupny", "lekar": "Filip", "dny": ["So", "Ne"]},
+    {"typ": "max_po_sobe", "lekar": "Gabriela", "max_dni": 1, "smena": "noc"},
+    {"typ": "nedostupny", "lekar": "Hana", "smena": "noc"}
+  ]
+}

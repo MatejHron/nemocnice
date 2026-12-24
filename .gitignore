@@ -1,0 +1,4 @@
+vysledky/
+__pycache__/
+*.pyc
+*.log

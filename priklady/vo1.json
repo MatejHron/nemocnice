@@ -1,0 +1,8 @@
+{
+  "lekari": ["Adam", "Barbora"],
+  "dny": ["Po", "Ut"],
+  "smeny": ["den", "noc"],
+  "pravidla": [
+    {"typ": "jedna_sluzba_denne"}
+  ]
+}

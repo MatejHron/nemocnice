@@ -1,0 +1,14 @@
+{
+  "lekari": ["Adam", "Barbora", "Cyril", "David", "Eva"],
+  "dny": ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"],
+  "smeny": ["den", "noc"],
+  "pravidla": [
+    {"typ": "jedna_sluzba_denne"},
+    {"typ": "po_nocni_ne_denni"},
+    {"typ": "nedostupny", "lekar": "Adam", "dny": ["Po", "St"]},
+    {"typ": "nedostupny", "lekar": "Barbora", "dny": ["So", "Ne"]},
+    {"typ": "nedostupny", "lekar": "Cyril", "smena": "den"},
+    {"typ": "pocet_sluzeb", "lekar": "David", "min_sluzeb": 2},
+    {"typ": "pocet_sluzeb", "lekar": "Eva", "max_sluzeb": 3}
+  ]
+}
