@@ -1,0 +1,89 @@
+import json
+
+from calendar_slots import ShiftCalendar
+from rules import REGISTR, MaxShiftsPerWeek, NoDayAfterNight, OneShiftPerDay, zkontroluj_lekare
+from scoring import Scoring
+
+VYCHOZI_MAX_SLUZEB_TYDNE = 4
+
+
+class Config:
+    def __init__(self, cesta):
+        with open(cesta, encoding="utf-8-sig") as soubor:
+            data = json.load(soubor)
+        self.lekari = data["lekari"]
+        if len(set(self.lekari)) != len(self.lekari):
+            raise ValueError("lékař je v seznamu dvakrát")
+        self.atestace = data.get("atestace", {})
+        if not isinstance(self.atestace, dict):
+            raise ValueError('atestace musí být objekt, například {"chirurgie": ["Adam"]}')
+        for jmena in self.atestace.values():
+            zkontroluj_lekare(jmena, self.lekari)
+        self.kalendar = ShiftCalendar(data["dny"], data["smeny"], data.get("tydny", 1))
+        self.smeny, self.dny, self.sloty = self.kalendar.smeny, self.kalendar.dny, self.kalendar.sloty
+        if not self.lekari or not self.sloty:
+            raise ValueError("chybí lékaři, dny nebo směny")
+        pocet = data.get("pocet_lekaru", 1)
+        if not isinstance(pocet, int) or not 1 <= pocet <= len(self.lekari):
+            raise ValueError("pocet_lekaru musí být celé číslo od 1 do počtu lékařů")
+        self.pocty = self.kalendar.pocty_na_sloty(pocet, data.get("vyjimky_poctu", []), len(self.lekari))
+        self.nacti_preference(data.get("preference", {}))
+        self.vyrovnavat = data.get("vyrovnavat_sluzby", False)
+        vahy = data.get("bodovani", {})
+        self.bodovani = None
+        if vahy is not False:
+            self.bodovani = Scoring(vahy, self.lekari, len(self.smeny), self.sloty,
+                                    data.get("preference", {}))
+        self.pravidla = [
+            self.vytvor_pravidlo(i, zapis) for i, zapis in enumerate(data["pravidla"], 1)
+        ]
+        self.pridej_ochranu(data)
+
+    def nacti_preference(self, preference):
+        for lekar, smena in preference.items():
+            if lekar not in self.lekari or smena not in self.smeny:
+                raise ValueError(f"neznámá preference: {lekar} {smena}")
+
+        def vaha(lekar, smena):
+            if lekar not in preference:
+                return 1
+            return 0 if preference[lekar] == smena else 2
+
+        self.vahy = {s: {l: vaha(l, s) for l in self.lekari} for s in self.smeny}
+        self.poradi = {s: sorted(self.lekari, key=self.vahy[s].get) for s in self.smeny}
+
+    def pridej_ochranu(self, data):
+        self.bez_ochrany = data.get("bez_ochrany_odpocinku") is True
+        if not self.bez_ochrany:
+            for trida in (OneShiftPerDay, NoDayAfterNight):
+                if not any(isinstance(p, trida) for p in self.pravidla):
+                    self.pravidla.append(trida())
+        self.max_tydne = data.get("max_sluzeb_tydne", VYCHOZI_MAX_SLUZEB_TYDNE)
+        if self.max_tydne is not None and (not isinstance(self.max_tydne, int) or self.max_tydne < 1):
+            raise ValueError("max_sluzeb_tydne musí být celé číslo od 1, nebo null")
+        if self.bez_ochrany:
+            self.max_tydne = None
+        if self.max_tydne is not None:
+            dnu_v_tydnu = len(data["dny"]) if "tydny" in data else 7
+            self.pravidla.append(MaxShiftsPerWeek(self.max_tydne, dnu_v_tydnu * len(self.smeny)))
+
+    def vytvor_pravidlo(self, cislo, zapis):
+        if not isinstance(zapis, dict) or zapis.get("typ") not in REGISTR:
+            raise ValueError(f"pravidlo č. {cislo}: chybí nebo je neznámý \"typ\" "
+                             f"(možnosti: {', '.join(REGISTR)})")
+        parametry = {k: v for k, v in zapis.items() if k != "typ"}
+        try:
+            if "atestace" in parametry:
+                nazev = parametry.pop("atestace")
+                if nazev not in self.atestace:
+                    raise ValueError(f"neznámá atestace {nazev!r}")
+                parametry["lekari"] = self.atestace[nazev]
+            if parametry.get("dny") is not None:
+                parametry["dny"] = self.kalendar.rozbal_dny(parametry["dny"])
+            pravidlo = REGISTR[zapis["typ"]](**parametry)
+            pravidlo.over(self.lekari, self.dny, self.smeny)
+        except TypeError:
+            raise ValueError(f"pravidlo č. {cislo} ({zapis['typ']}): špatné parametry {sorted(parametry)}")
+        except ValueError as chyba:
+            raise ValueError(f"pravidlo č. {cislo} ({zapis['typ']}): {chyba}")
+        return pravidlo

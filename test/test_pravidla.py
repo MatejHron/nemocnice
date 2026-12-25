@@ -51,8 +51,8 @@ assert gabriela.smi([X, X, X], G, sloty_noci)
 
 sloty_pa = [("Pa", "den"), ("Pa", "noc")]
 volni = [{"Adam", "Barbora"}, {"Adam", "Barbora"}]
-assert "Pa" in jedna.kontrola_predem(volni, sloty_pa, 2)
-assert jedna.kontrola_predem(volni, sloty_pa, 1) is None
+assert "Pa" in jedna.kontrola_predem(volni, sloty_pa, [2, 2])
+assert jedna.kontrola_predem(volni, sloty_pa, [1, 1]) is None
 assert not Nedostupny("Adam", dny=["Pa"]).dostupny("Adam", ("Pa", "den"))
 
 print("Pravidla v pořádku")

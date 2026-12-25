@@ -4,7 +4,7 @@ VYCHOZI_VAHY = {"preference": 1, "rozdil_sluzeb": 5, "dny_po_sobe": 2}
 MAX_DNI_BEZ_TRESTU = 3
 
 
-class Bodovani:
+class Scoring:
     def __init__(self, vahy, lekari, pocet_smen, sloty, preference):
         if (not isinstance(vahy, dict) or set(vahy) - set(VYCHOZI_VAHY)
                 or any(not isinstance(v, int) or v < 0 for v in vahy.values())):

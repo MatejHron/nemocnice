@@ -1,11 +1,17 @@
 {
   "lekari": ["Adam", "Barbora", "Cyril", "David", "Eva", "Filip", "Gabriela", "Hana"],
   "dny": ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"],
+  "max_sluzeb_tydne": null,
   "smeny": ["den", "noc"],
   "pocet_lekaru": 2,
+  "atestace": {
+    "chirurgie": ["Adam", "Barbora", "Cyril", "Gabriela"],
+    "intenzivni_medicina": ["Gabriela"],
+    "anesteziologie": ["Hana"]
+  },
   "pravidla": [
     {"typ": "jedna_sluzba_denne"},
-    {"typ": "min_ze_skupiny", "lekari": ["Adam", "Barbora", "Cyril", "Gabriela"], "min_lekaru": 1},
+    {"typ": "min_atestace", "atestace": "chirurgie", "min_lekaru": 1},
     {"typ": "povinny_partner", "lekar": "David", "partneri": ["Adam", "Gabriela"]},
     {"typ": "nesmi_spolu", "lekari": ["Barbora", "Cyril"]},
     {"typ": "nedostupny", "lekar": "Eva", "dny": ["Ut", "Ct"]},

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 
-class Pravidlo(ABC):
+class Rule(ABC):
     @abstractmethod
     def smi(self, rozpis, skupina, sloty):
         pass
@@ -16,7 +16,7 @@ class Pravidlo(ABC):
         pass
 
 
-class JednaSluzbaDenne(Pravidlo):
+class OneShiftPerDay(Rule):
     def kontrola_predem(self, volni, sloty, pocty):
         for den in dict.fromkeys(d for d, _ in sloty):
             indexy = [i for i, (d, _) in enumerate(sloty) if d == den]
@@ -31,14 +31,14 @@ class JednaSluzbaDenne(Pravidlo):
         return dnes.isdisjoint(skupina)
 
 
-class PoNocniNeDenni(Pravidlo):
+class NoDayAfterNight(Rule):
     def smi(self, rozpis, skupina, sloty):
         i = len(rozpis)
         po_nocni = i > 0 and sloty[i - 1][1] == "noc" and sloty[i][1] == "den"
         return not (po_nocni and set(rozpis[-1]) & set(skupina))
 
 
-class Nedostupny(Pravidlo):
+class Unavailable(Rule):
     def __init__(self, lekar, dny=None, smena=None):
         self.lekar = lekar
         self.dny = dny
@@ -65,7 +65,7 @@ class Nedostupny(Pravidlo):
         return all(self.dostupny(l, sloty[len(rozpis)]) for l in skupina)
 
 
-class PocetSluzeb(Pravidlo):
+class ShiftCount(Rule):
     def __init__(self, lekar, min_sluzeb=None, max_sluzeb=None, dny=None, smena=None):
         self.dny = dny
         self.smena = smena
@@ -108,21 +108,41 @@ def zkontroluj_lekare(jmena, lekari):
             raise ValueError(f"lékař {jmeno!r} není v seznamu lékařů")
 
 
-class MinZeSkupiny(Pravidlo):
-    def __init__(self, lekari, min_lekaru=1):
+class MinFromGroup(Rule):
+    def __init__(self, lekari, min_lekaru=1, dny=None, smena=None):
         self.lekari = lekari
         self.min_lekaru = min_lekaru
+        self.dny = dny
+        self.smena = smena
 
     def over(self, lekari, dny, smeny):
         zkontroluj_lekare(self.lekari, lekari)
         if not isinstance(self.min_lekaru, int) or self.min_lekaru < 1:
             raise ValueError("min_lekaru musí být celé číslo od 1")
+        for den in self.dny or []:
+            if den not in dny:
+                raise ValueError(f"den {den!r} není v seznamu dnů")
+        if self.smena is not None and self.smena not in smeny:
+            raise ValueError(f"směna {self.smena!r} není v seznamu směn")
+
+    def plati(self, slot):
+        den, smena = slot
+        return (self.dny is None or den in self.dny) and self.smena in (None, smena)
+
+    def kontrola_predem(self, volni, sloty, pocty):
+        for slot, lekari, pocet in zip(sloty, volni, pocty):
+            k_dispozici = min(len(lekari & set(self.lekari)), pocet)
+            if self.plati(slot) and k_dispozici < self.min_lekaru:
+                return (f"{slot[0]} {slot[1]}: ze skupiny {', '.join(self.lekari)} lze obsadit "
+                        f"{k_dispozici} míst, potřeba {self.min_lekaru}")
 
     def smi(self, rozpis, skupina, sloty):
+        if not self.plati(sloty[len(rozpis)]):
+            return True
         return len(set(skupina) & set(self.lekari)) >= self.min_lekaru
 
 
-class PovinnyPartner(Pravidlo):
+class RequiredPartner(Rule):
     def __init__(self, lekar, partneri):
         self.lekar = lekar
         self.partneri = partneri
@@ -135,7 +155,7 @@ class PovinnyPartner(Pravidlo):
         return self.lekar not in skupina or not set(self.partneri).isdisjoint(skupina)
 
 
-class NesmiSpolu(Pravidlo):
+class ForbiddenTogether(Rule):
     def __init__(self, lekari, dny=None):
         self.lekari = lekari
         self.dny = dny
@@ -152,7 +172,7 @@ class NesmiSpolu(Pravidlo):
         return not set(self.lekari) <= set(skupina)
 
 
-class MaxPoSobe(Pravidlo):
+class MaxConsecutiveDays(Rule):
     def __init__(self, lekar, max_dni, smena=None):
         self.lekar = lekar
         self.max_dni = max_dni
@@ -185,13 +205,37 @@ class MaxPoSobe(Pravidlo):
         return rada <= self.max_dni
 
 
+class MaxShiftsPerWeek(Rule):
+    def __init__(self, max_sluzeb, slotu_v_tydnu):
+        self.max_sluzeb = max_sluzeb
+        self.slotu_v_tydnu = slotu_v_tydnu
+
+    def kontrola_predem(self, volni, sloty, pocty):
+        n = self.slotu_v_tydnu
+        for zacatek in range(0, len(sloty), n):
+            dny_lekare = {}
+            for (den, _), lekari in zip(sloty[zacatek:zacatek + n], volni[zacatek:zacatek + n]):
+                for lekar in lekari:
+                    dny_lekare.setdefault(lekar, set()).add(den)
+            kapacita = sum(min(self.max_sluzeb, len(dny)) for dny in dny_lekare.values())
+            potreba = sum(pocty[zacatek:zacatek + n])
+            if kapacita < potreba:
+                return (f"{zacatek // n + 1}. týden: lékaři zvládnou nejvýš {kapacita} služeb, "
+                        f"potřeba je {potreba} (limit {self.max_sluzeb} týdně na lékaře)")
+
+    def smi(self, rozpis, skupina, sloty):
+        tento_tyden = rozpis[len(rozpis) - len(rozpis) % self.slotu_v_tydnu:]
+        return all(sum(lekar in g for g in tento_tyden) < self.max_sluzeb for lekar in skupina)
+
+
 REGISTR = {
-    "jedna_sluzba_denne": JednaSluzbaDenne,
-    "po_nocni_ne_denni": PoNocniNeDenni,
-    "nedostupny": Nedostupny,
-    "pocet_sluzeb": PocetSluzeb,
-    "min_ze_skupiny": MinZeSkupiny,
-    "povinny_partner": PovinnyPartner,
-    "nesmi_spolu": NesmiSpolu,
-    "max_po_sobe": MaxPoSobe,
+    "jedna_sluzba_denne": OneShiftPerDay,
+    "po_nocni_ne_denni": NoDayAfterNight,
+    "nedostupny": Unavailable,
+    "pocet_sluzeb": ShiftCount,
+    "min_ze_skupiny": MinFromGroup,
+    "min_atestace": MinFromGroup,
+    "povinny_partner": RequiredPartner,
+    "nesmi_spolu": ForbiddenTogether,
+    "max_po_sobe": MaxConsecutiveDays,
 }

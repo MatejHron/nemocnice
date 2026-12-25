@@ -2,7 +2,7 @@ import logging
 import os
 
 
-class Logger(logging.FileHandler):
+class DiskLogger(logging.FileHandler):
     def emit(self, zaznam):
         super().emit(zaznam)
         os.fsync(self.stream.fileno())
@@ -10,7 +10,7 @@ class Logger(logging.FileHandler):
 
 def zaloz_log(cesta):
     log = logging.getLogger(str(cesta))
-    handler = Logger(cesta, encoding="utf-8")
+    handler = DiskLogger(cesta, encoding="utf-8")
     handler.setFormatter(logging.Formatter(
         "%(asctime)s %(levelname)s [pid %(process)d, %(threadName)s] %(message)s"))
     log.addHandler(handler)

@@ -2,6 +2,7 @@
   "lekari": ["Adam", "Barbora"],
   "dny": ["Po", "Ut"],
   "smeny": ["den", "noc"],
+  "bez_ochrany_odpocinku": true,
   "pravidla": [
     {"typ": "jedna_sluzba_denne"}
   ]
