@@ -12,16 +12,16 @@ class Pravidlo(ABC):
     def dostupny(self, lekar, slot):
         return True
 
-    def kontrola_predem(self, volni, sloty, pocet):
+    def kontrola_predem(self, volni, sloty, pocty):
         pass
 
 
 class JednaSluzbaDenne(Pravidlo):
-    def kontrola_predem(self, volni, sloty, pocet):
+    def kontrola_predem(self, volni, sloty, pocty):
         for den in dict.fromkeys(d for d, _ in sloty):
             indexy = [i for i, (d, _) in enumerate(sloty) if d == den]
             k_dispozici = set().union(*(volni[i] for i in indexy))
-            potreba = pocet * len(indexy)
+            potreba = sum(pocty[i] for i in indexy)
             if len(k_dispozici) < potreba:
                 return f"{den}: k dispozici {len(k_dispozici)} lékařů, potřeba {potreba}"
 
@@ -33,8 +33,9 @@ class JednaSluzbaDenne(Pravidlo):
 
 class PoNocniNeDenni(Pravidlo):
     def smi(self, rozpis, skupina, sloty):
-        smena = sloty[len(rozpis)][1]
-        return not (smena == "den" and rozpis and set(rozpis[-1]) & set(skupina))
+        i = len(rozpis)
+        po_nocni = i > 0 and sloty[i - 1][1] == "noc" and sloty[i][1] == "den"
+        return not (po_nocni and set(rozpis[-1]) & set(skupina))
 
 
 class Nedostupny(Pravidlo):
@@ -65,7 +66,9 @@ class Nedostupny(Pravidlo):
 
 
 class PocetSluzeb(Pravidlo):
-    def __init__(self, lekar, min_sluzeb=None, max_sluzeb=None):
+    def __init__(self, lekar, min_sluzeb=None, max_sluzeb=None, dny=None, smena=None):
+        self.dny = dny
+        self.smena = smena
         self.lekar = lekar
         self.min_sluzeb = min_sluzeb
         self.max_sluzeb = max_sluzeb
@@ -78,10 +81,20 @@ class PocetSluzeb(Pravidlo):
             raise ValueError("uveď min_sluzeb a/nebo max_sluzeb jako celé číslo od 0")
         if len(meze) == 2 and self.min_sluzeb > self.max_sluzeb:
             raise ValueError("min_sluzeb je větší než max_sluzeb")
+        for den in self.dny or []:
+            if den not in dny:
+                raise ValueError(f"den {den!r} není v seznamu dnů")
+        if self.smena is not None and self.smena not in smeny:
+            raise ValueError(f"směna {self.smena!r} není v seznamu směn")
+
+    def pocita_se(self, slot):
+        den, smena = slot
+        return (self.dny is None or den in self.dny) and self.smena in (None, smena)
 
     def smi(self, rozpis, skupina, sloty):
-        po = sum(self.lekar in g for g in rozpis) + (self.lekar in skupina)
-        zbyva = len(sloty) - len(rozpis) - 1
+        po = sum(self.lekar in g and self.pocita_se(s) for g, s in zip(rozpis, sloty))
+        po += self.lekar in skupina and self.pocita_se(sloty[len(rozpis)])
+        zbyva = sum(map(self.pocita_se, sloty[len(rozpis) + 1:]))
         if self.max_sluzeb is not None and po > self.max_sluzeb:
             return False
         return self.min_sluzeb is None or po + zbyva >= self.min_sluzeb

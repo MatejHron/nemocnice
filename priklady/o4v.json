@@ -1,0 +1,26 @@
+{
+  "lekari": ["Adam", "Barbora", "Cyril", "David", "Eva", "Filip", "Gabriela", "Hana", "Ivan", "Jana"],
+  "tydny": 4,
+  "dny": ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"],
+  "smeny": ["den", "noc"],
+  "pocet_lekaru": 2,
+  "vyjimky_poctu": [
+    {"dny": ["Po", "Ut", "St", "Ct", "Pa"], "smena": "den", "pocet": 3}
+  ],
+  "vyrovnavat_sluzby": true,
+  "bodovani": {"preference": 1, "rozdil_sluzeb": 5, "dny_po_sobe": 2},
+  "preference": {"Ivan": "noc", "Jana": "den"},
+  "pravidla": [
+    {"typ": "jedna_sluzba_denne"},
+    {"typ": "nedostupny", "lekar": "Adam", "dny": ["T2"]},
+    {"typ": "nedostupny", "lekar": "Barbora", "dny": ["Po1", "Po2", "Po3"]},
+    {"typ": "nedostupny", "lekar": "Cyril", "dny": ["T1", "T2"], "smena": "noc"},
+    {"typ": "pocet_sluzeb", "lekar": "David", "max_sluzeb": 8},
+    {"typ": "nesmi_spolu", "lekari": ["Eva", "Filip"], "dny": ["Po", "Ut", "St", "Ct", "Pa"]},
+    {"typ": "max_po_sobe", "lekar": "Gabriela", "max_dni": 3},
+    {"typ": "pocet_sluzeb", "lekar": "Hana", "min_sluzeb": 1, "dny": ["T1"], "smena": "den"},
+    {"typ": "pocet_sluzeb", "lekar": "Hana", "min_sluzeb": 1, "dny": ["T2"], "smena": "den"},
+    {"typ": "pocet_sluzeb", "lekar": "Hana", "min_sluzeb": 1, "dny": ["T3"], "smena": "den"},
+    {"typ": "pocet_sluzeb", "lekar": "Hana", "min_sluzeb": 1, "dny": ["T4"], "smena": "den"}
+  ]
+}
