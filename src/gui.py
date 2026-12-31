@@ -10,34 +10,43 @@ from console import Console
 from editor import Editor
 from output import nacti_rozpisy, tabulka, uloz_excel_csv, uloz_pro_lekare
 
+# Maximální počet nejlepších rozpisů, mezi kterými lze v GUI listovat
 MAX_LISTOVANI = 1000
+# Dynamický horní limit procesů podle jader CPU (na Windows je nejvic 61 kvůli limitu OS)
 MAX_PROCESU = min(cpu_count(), 61)
 DNY = {"Po": "Pondělí", "Ut": "Úterý", "St": "Středa", "Ct": "Čtvrtek",
        "Pa": "Pátek", "So": "Sobota", "Ne": "Neděle"}
 
 
 def cely_den(den):
+    """Převede kód dne z kalendáře (např. 'Po2') na čitelný český název ('Pondělí (2. týden)')."""
     zkratka = den.rstrip("0123456789")
     tyden = den[len(zkratka):]
     nazev = DNY.get(zkratka, zkratka)
     return f"{nazev} ({tyden}. týden)" if tyden else nazev
 
 class Gui:
+    """Hlavní okno aplikace (Tkinter) – výběr zadání, režimu, ovládání výpočtu, tabulka rozpisu a exporty."""
+
     def __init__(self, okno, cesta):
         self.okno = okno
+        # Znovu využívá logiku z Console (načtení, validace, spuštění SearchManageru)
         self.console = Console(cesta)
         self.rozpisy, self.index, self.hotovo, self.listovani = [], 0, True, False
         self.editor = None
         okno.title("Plánování služeb lékařů")
         okno.geometry("900x720")
+        # Zachytí zavření okna křížkem, aby se čistě ukončily všechny běžící worker procesy
         okno.protocol("WM_DELETE_WINDOW", self.konec)
 
+        # Krok 1: výběr a úprava zadání
         krok1 = self.ramec("1. Oddělení a lékaři")
         self.souhrn = ttk.Label(krok1)
         self.souhrn.pack(side="left")
         ttk.Button(krok1, text="Upravit…", command=self.uprav).pack(side="right")
         ttk.Button(krok1, text="Otevřít jiné…", command=self.otevri).pack(side="right", padx=4)
 
+        # Krok 2: volba režimu vyhledávání a počtu procesů
         krok2 = self.ramec("2. Co chcete najít?")
         self.volba = tk.StringVar(value="nej")
         self.pocet = tk.StringVar(value="100")
@@ -57,6 +66,7 @@ class Gui:
         ttk.Label(krok2, text=f"Počet procesů (1–{MAX_PROCESU}):").grid(row=0, column=2, padx=(60, 4))
         ttk.Spinbox(krok2, textvariable=self.procesu, from_=1, to=MAX_PROCESU, width=5).grid(row=0, column=3)
 
+        # Krok 3: tlačítka pro spuštění, pauzu, zastavení a detail stavu procesů
         krok3 = self.ramec("3. Hledání")
         tlacitka = ttk.Frame(krok3)
         tlacitka.pack(fill="x")
@@ -69,6 +79,7 @@ class Gui:
         self.zprava = ttk.Label(krok3, wraplength=850, font=("", 11, "bold"))
         self.zprava.pack(anchor="w", pady=(8, 0))
 
+        # Dolní část: tabulka s nalezeným rozpisem, listování a tlačítka pro export
         vysledek = self.ramec("Rozpis služeb", True)
         lista = ttk.Frame(vysledek)
         lista.pack(fill="x", pady=(0, 4))
@@ -89,19 +100,23 @@ class Gui:
 
         self.obnov_volbu()
         self.obnov_souhrn()
+        # Spustí pravidelné sledování stavu výpočtu (každých 500 ms)
         self.sleduj()
 
     def ramec(self, nazev, roztahnout=False):
+        """Pomocná metoda pro vytvoření pojmenovaného rámečku (LabelFrame)."""
         ramec = ttk.LabelFrame(self.okno, text=nazev, padding=8)
         ramec.pack(fill="both" if roztahnout else "x", expand=roztahnout, padx=8, pady=4)
         return ramec
 
     def obnov_volbu(self):
+        """Povolí textové pole jen u aktuálně vybraného režimu vyhledávání."""
         aktivni = self.volba.get()
         for hodnota, vstup in self.vstupni_pole.items():
             vstup.configure(state="normal" if hodnota == aktivni else "disabled")
 
     def obnov_souhrn(self):
+        """Zobrazí název aktuálního zadání a počet lékařů/dnů (nebo upozorní na chybu v souboru)."""
         try:
             config = Config(self.console.cesta)
             text = f"{self.console.cesta.stem}: lékařů: {len(config.lekari)}, dnů: {len(config.dny)}"
@@ -110,28 +125,33 @@ class Gui:
         self.souhrn.configure(text=text)
 
     def pouzij(self, cesta):
+        """Nastaví vybraný soubor jako aktivní zadání a obnoví souhrn."""
         self.console.cesta = Path(cesta)
         self.obnov_souhrn()
 
     def otevri(self):
+        """Otevře dialog pro výběr jiného JSON souboru se zadáním."""
         cesta = filedialog.askopenfilename(filetypes=[("Zadání", "*.json")],
                                            initialdir=self.console.cesta.parent)
         if cesta:
             self.pouzij(cesta)
 
     def uprav(self):
+        """Otevře okno editoru (pokud už existuje, jen ho přenese do popředí)."""
         if self.editor and self.editor.okno.winfo_exists():
             self.editor.okno.lift()
             return
         self.editor = Editor(self.okno, self.console.cesta, self.pouzij)
 
     def zachyt(self, akce):
+        """Zachytí text vypsaný do stdout (print) při zavolání `akce` a vrátí ho jako řetězec."""
         vystup = io.StringIO()
         with redirect_stdout(vystup):
             akce()
         return vystup.getvalue().strip()
 
     def start(self):
+        """Ověří zadané parametry, ukončí případný předchozí výpočet a spustí nové hledání."""
         volba = self.volba.get()
         pole = {"nej": self.pocet, "cas": self.sekundy}.get(volba)
         if pole and (not pole.get().isdecimal() or int(pole.get()) <= 0):
@@ -143,12 +163,14 @@ class Gui:
             return
         self.console.procesu = int(procesu)
         parametry = [] if volba == "vse" else ["limit" if volba == "nej" else "timeout", pole.get()]
+        # Před novým spuštěním čistě ukončí případný předchozí výpočet
         if self.console.vypocet:
             self.console.vypocet.ukonci()
             self.console.vypocet = None
         self.rozpisy = []
         self.zobraz()
         self.zprava.configure(text="Připravuji hledání…")
+        # Vynutí okamžité překreslení hlášky, než se spustí příprava workerů
         self.okno.update()
         hlaseni = self.zachyt(lambda: self.console.start(parametry))
         if self.console.vypocet:
@@ -157,16 +179,20 @@ class Gui:
             self.zprava.configure(text=hlaseni)
 
     def prepni_pauzu(self):
+        """Přepíná mezi pozastavením a pokračováním běžícího výpočtu."""
         vypocet = self.console.vypocet
         vypocet.pauza() if vypocet.bezi.is_set() else vypocet.resume()
 
     def zastavit(self):
+        """Pošle manažeru požadavek na zastavení výpočtu."""
         self.console.vypocet.zastav()
 
     def ukaz_podrobnosti(self):
+        """Zobrazí dialog s podrobným stavem každého worker procesu."""
         messagebox.showinfo("Stav jednotlivých procesů", self.zachyt(self.console.vypocet.stav))
 
     def sleduj(self):
+        """Každých 500 ms aktualizuje tlačítka a stav výpočtu; po dokončení načte a zobrazí výsledky."""
         vypocet = self.console.vypocet
         bezi = bool(vypocet) and vypocet.pracuje()
         self.hledat.configure(text="↻ Hledat znovu" if vypocet else "▶ Hledat rozpisy")
@@ -175,11 +201,13 @@ class Gui:
         self.zastav.configure(state="normal" if bezi else "disabled")
         self.podrobnosti.configure(state="normal" if vypocet else "disabled")
         if vypocet and not self.hotovo:
+            # Formátování velkého čísla s mezerou jako oddělovačem tisíců (např. "4 066 278")
             nalezeno = f"{sum(vypocet.pocty):,}".replace(",", " ")
             if bezi:
                 slovo = "Hledám…" if vypocet.bezi.is_set() else "Pozastaveno."
                 self.zprava.configure(text=f"{slovo} Zatím nalezeno rozpisů: {nalezeno}")
             else:
+                # Všechny workery skončily -> jednou vyhodnotí důvod konce, zaloguje ho a načte výsledky
                 self.hotovo = True
                 celkem = sum(vypocet.pocty)
                 if any(p.exitcode != 0 for p in vypocet.procesy):
@@ -199,9 +227,11 @@ class Gui:
                 self.zprava.configure(text=text)
                 vypocet.log.info("výsledek: %s", text)
                 self.nacti_vysledky()
+        # Naplánuje další kontrolu za 500 ms bez blokování GUI smyčky
         self.okno.after(500, self.sleduj)
 
     def nacti_vysledky(self):
+        """Načte Top 1 000 rozpisů ze všech workerů, globálně je seřadí podle kvality a zobrazí nejlepší."""
         slozka, config = self.console.vypocet.slozka, self.console.vypocet.config
         rozpisy = nacti_rozpisy(slozka, "worker_*.csv") or nacti_rozpisy(slozka, "nejlepsi_*.csv")
         if config.bodovani:
@@ -211,15 +241,18 @@ class Gui:
         self.zobraz()
 
     def ukaz_dalsi(self):
+        """Zapne režim listování a přejde na druhý nejlepší rozpis."""
         self.listovani = True
         self.listuj(1)
 
     def listuj(self, krok):
+        """Posune se na předchozí (-1) nebo další (+1) rozpis (cyklicky přes modulo)."""
         if self.rozpisy:
             self.index = (self.index + krok) % len(self.rozpisy)
             self.zobraz()
 
     def stahnout(self):
+        """Uloží aktuálně zobrazený rozpis do jednoho CSV souboru pro Excel."""
         if not self.rozpisy:
             return
         cesta = filedialog.asksaveasfilename(
@@ -240,6 +273,7 @@ class Gui:
         messagebox.showinfo("Uloženo", f"Rozpis byl uložen do:\n{cesta}", parent=self.okno)
 
     def stahnout_pro_lekare(self):
+        """Uloží do zvolené složky samostatný CSV soubor se službami pro každého lékaře."""
         if not self.rozpisy:
             return
         slozka = filedialog.askdirectory(parent=self.okno, title="Kam vytvořit složku s rozpisy lékařů?")
@@ -258,7 +292,9 @@ class Gui:
                             parent=self.okno)
 
     def zobraz(self):
+        """Vykreslí aktuální rozpis do tabulky Treeview a aktualizuje lištu s tlačítky a počty služeb."""
         self.tabulka.delete(*self.tabulka.get_children())
+        # Skryje tlačítka lišty a níže zobrazí jen ta, která dávají v aktuálním stavu smysl
         for tlacitko in (self.ulozit, self.pro_lekare, self.dalsi, self.predchozi, self.nasledujici):
             tlacitko.pack_forget()
         self.ktery.configure(text="")
@@ -289,18 +325,21 @@ class Gui:
         self.sluzby.configure(text="Počet služeb: " + ",  ".join(f"{l} {jmena.count(l)}" for l in config.lekari))
 
     def nazev_dne(self, den, config):
+        """Vrátí formátovaný název dne (u měsíce s reálným datem, např. 'Úterý 1. 12.')."""
         datum = config.kalendar.datum.get(den)
         if not datum:
             return cely_den(den)
         return f"{DNY[den.rstrip('0123456789')]} {datum.day}. {datum.month}."
 
     def konec(self):
+        """Při zavření okna čistě ukončí běžící výpočet (všechny procesy) a zavře GUI."""
         if self.console.vypocet:
             self.console.vypocet.ukonci()
         self.okno.destroy()
 
 
 def spust():
+    """Vytvoří hlavní okno Tkinteru a spustí hlavní událostní smyčku aplikace."""
     okno = tk.Tk()
     Gui(okno, Path(__file__).parent.parent / "zadani.json")
     okno.mainloop()
