@@ -130,7 +130,9 @@ Stačí nainstalovaný **Python 3.10+** (žádné externí balíčky se neinstal
 - **v0.3:** rozdělení projektu do tříd a modulů.
 - **v1.0:** grafické rozhraní, editor karet lékařů, Top 1 000 a exporty pro Excel.
 
-**Omezení:** velká zadání nejdou spočítat celá (nutný limit nebo timeout), nejvýš `61` procesů na Windows, vypnutí ochrany odpočinku jen v JSON.
+**Omezení:** 
+- velká zadání nejdou spočítat celá (nutný limit nebo timeout), nejvýš `61` procesů na Windows, vypnutí ochrany odpočinku jen v JSON.
+- neřeší se plán z minulého měsíce
 
 ## 11. Import a export dat
 - **Import (`*.json`, UTF-8):** kontrola povinných klíčů (`lekari`, `dny`, `smeny`, `pravidla`) a platnosti dat; nepovinné položky viz sekce 6.

@@ -5,9 +5,13 @@
     "Cyril",
     "David",
     "Eva",
-    "matej",
-    "dalsi"
+    "Filip",
+    "Gabriela",
+    "Hana",
+    "Ivan",
+    "Jana"
   ],
+  "tydny": 4,
   "dny": [
     "Po",
     "Ut",
@@ -21,38 +25,120 @@
     "den",
     "noc"
   ],
+  "pocet_lekaru": 2,
+  "vyjimky_poctu": [
+    {
+      "dny": [
+        "Po",
+        "Ut",
+        "St",
+        "Ct",
+        "Pa"
+      ],
+      "smena": "den",
+      "pocet": 3
+    }
+  ],
+  "vyrovnavat_sluzby": true,
+  "bodovani": {
+    "preference": 1,
+    "rozdil_sluzeb": 5,
+    "dny_po_sobe": 2
+  },
+  "preference": {
+    "Ivan": "noc",
+    "Jana": "den"
+  },
   "max_sluzeb_tydne": null,
   "pravidla": [
     {
       "typ": "jedna_sluzba_denne"
     },
     {
-      "typ": "po_nocni_ne_denni"
+      "typ": "nesmi_spolu",
+      "lekari": [
+        "Eva",
+        "Filip"
+      ],
+      "dny": [
+        "Po",
+        "Ut",
+        "St",
+        "Ct",
+        "Pa"
+      ]
+    },
+    {
+      "typ": "nedostupny",
+      "lekar": "Adam",
+      "dny": [
+        "T2"
+      ]
+    },
+    {
+      "typ": "nedostupny",
+      "lekar": "Barbora",
+      "dny": [
+        "Po1",
+        "Po2",
+        "Po3"
+      ]
     },
     {
       "typ": "nedostupny",
       "lekar": "Cyril",
-      "smena": "den"
+      "dny": [
+        "T1",
+        "T2"
+      ],
+      "smena": "noc"
     },
     {
       "typ": "pocet_sluzeb",
       "lekar": "David",
-      "min_sluzeb": 2
+      "max_sluzeb": 8
+    },
+    {
+      "typ": "max_po_sobe",
+      "lekar": "Gabriela",
+      "max_dni": 3
     },
     {
       "typ": "pocet_sluzeb",
-      "lekar": "Eva",
-      "max_sluzeb": 3
+      "lekar": "Hana",
+      "dny": [
+        "T1"
+      ],
+      "min_sluzeb": 1,
+      "smena": "den"
+    },
+    {
+      "typ": "pocet_sluzeb",
+      "lekar": "Hana",
+      "dny": [
+        "T2"
+      ],
+      "min_sluzeb": 1,
+      "smena": "den"
+    },
+    {
+      "typ": "pocet_sluzeb",
+      "lekar": "Hana",
+      "dny": [
+        "T3"
+      ],
+      "min_sluzeb": 1,
+      "smena": "den"
+    },
+    {
+      "typ": "pocet_sluzeb",
+      "lekar": "Hana",
+      "dny": [
+        "T4"
+      ],
+      "min_sluzeb": 1,
+      "smena": "den"
     }
   ],
-  "mesic": "2026-12",
-  "od_dne": 1,
-  "pocet_lekaru": 2,
-  "vyjimky_poctu": [],
-  "atestace": {
-    "nevim": [
-      "matej"
-    ]
-  },
   "max_dni_po_sobe": 3
 }
