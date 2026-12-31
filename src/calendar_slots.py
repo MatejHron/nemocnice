@@ -1,18 +1,42 @@
+from calendar import monthrange
+from datetime import date, timedelta
+
+TYDEN = ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"]
+
+
 class ShiftCalendar:
-    def __init__(self, nazvy, smeny, tydny):
+    def __init__(self, nazvy, smeny, tydny, mesic=None, od_dne=1):
         if smeny not in (["den", "noc"], ["den"], ["noc"]):
             raise ValueError('smeny musí být ["den", "noc"], ["den"] nebo ["noc"]')
         if not isinstance(tydny, int) or tydny < 1:
             raise ValueError("tydny musí být celé číslo od 1")
+        if len(set(nazvy)) != len(nazvy):
+            raise ValueError("den je v seznamu dvakrát")
         self.smeny = smeny
         self.dny, self.vybery = [], {}
-        for tyden in range(1, tydny + 1):
-            for nazev in nazvy:
-                den = nazev if tydny == 1 else f"{nazev}{tyden}"
-                self.dny.append(den)
-                for klic in {den, nazev, f"T{tyden}"}:
-                    self.vybery.setdefault(klic, []).append(den)
+        self.tyden, self.datum = {}, {}
+        if mesic:
+            rok, cislo = map(int, mesic.split("-"))
+            prvni = date(rok, cislo, od_dne)
+            pondeli = prvni - timedelta(prvni.weekday())
+            for d in range(od_dne, monthrange(rok, cislo)[1] + 1):
+                datum = date(rok, cislo, d)
+                nazev = TYDEN[datum.weekday()]
+                if nazev in nazvy:
+                    tyden = (datum - pondeli).days // 7 + 1
+                    self.datum[f"{nazev}{tyden}"] = datum
+                    self.pridej(f"{nazev}{tyden}", nazev, tyden)
+        else:
+            for tyden in range(1, tydny + 1):
+                for nazev in nazvy:
+                    self.pridej(nazev if tydny == 1 else f"{nazev}{tyden}", nazev, tyden)
         self.sloty = [(den, smena) for den in self.dny for smena in smeny]
+
+    def pridej(self, den, nazev, tyden):
+        self.dny.append(den)
+        self.tyden[den] = tyden
+        for klic in {den, nazev, f"T{tyden}"}:
+            self.vybery.setdefault(klic, []).append(den)
 
     def rozbal_dny(self, vyber):
         if not isinstance(vyber, list):

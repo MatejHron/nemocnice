@@ -1,7 +1,6 @@
 import logging
 import os
 
-
 class DiskLogger(logging.FileHandler):
     def emit(self, zaznam):
         super().emit(zaznam)

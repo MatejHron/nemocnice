@@ -11,6 +11,7 @@ class Console:
         self.cesta = cesta
         self.vypocet = None
         self.nastaveni = {}
+        self.procesu = None
 
     def run(self):
         print(NAPOVEDA)
@@ -76,14 +77,14 @@ class Console:
             return
         config = self.nacti()
         if config:
-            self.vypocet = SearchManager(config, self.cesta, **self.nastaveni)
+            self.vypocet = SearchManager(config, self.cesta, procesu=self.procesu, **self.nastaveni)
 
     def restart(self):
         config = self.nacti()
         if config:
             self.vypocet.log.info("restart")
             self.vypocet.ukonci()
-            self.vypocet = SearchManager(config, self.cesta, **self.nastaveni)
+            self.vypocet = SearchManager(config, self.cesta, procesu=self.procesu, **self.nastaveni)
 
     def ukaz(self, parametry):
         if self.vypocet.pracuje():

@@ -11,17 +11,18 @@ from worker import Worker
 
 
 class SearchManager:
-    def __init__(self, config, cesta, limit=None, timeout=None):
+    def __init__(self, config, cesta, limit=None, timeout=None, procesu=None):
         self.config = config
         self.zbyva = None if limit is None else Value("q", limit)
         self.vyprsel = False
+        self.zastaveno = False
         jmeno = f"{datetime.now():%Y%m%d_%H%M%S_%f}_{os.getpid()}"
         self.slozka = Path(__file__).parent.parent / "vysledky" / jmeno
         self.slozka.mkdir(parents=True)
         print(f"Výsledky: {self.slozka}")
         shutil.copy(cesta, self.slozka / "zadani.json")
         self.log = zaloz_log(self.slozka / "hlavni.log")
-        pocet = cpu_count()
+        pocet = procesu or cpu_count()
         self.ulohy = Queue()
         self.pocty = Array("q", pocet)
         self.bezi = Event()
@@ -66,6 +67,14 @@ class SearchManager:
         self.log.info("resume")
         self.bezi.set()
 
+    def zastav(self):
+        if self.casovac:
+            self.casovac.cancel()
+        self.zastaveno = True
+        self.log.info("zastaveno uživatelem")
+        self.stop.set()
+        self.bezi.set()
+
     def stav(self):
         if not self.pracuje():
             ok = all(p.exitcode == 0 for p in self.procesy)
@@ -77,12 +86,17 @@ class SearchManager:
                 popis = "ukončeno timeoutem"
             elif ok and self.zbyva is not None and self.zbyva.value == 0:
                 popis = "dosažen limit"
+            elif ok and self.zastaveno:
+                popis = "zastaveno"
         else:
             popis = "běží" if self.bezi.is_set() else "pozastaveno"
         print(f"Stav: {popis}, nalezeno: {sum(self.pocty)}")
         for i, p in enumerate(self.procesy):
-            zije = "aktivní" if p.is_alive() else "skončil"
-            print(f"  worker {i}: {self.pocty[i]} ({zije})")
+            if not p.is_alive():
+                cinnost = "skončil"
+            else:
+                cinnost = "počítá" if self.bezi.is_set() else "pozastaven"
+            print(f"  worker {i}: {cinnost}, nalezeno {self.pocty[i]}")
 
     def ukonci(self):
         if self.casovac:

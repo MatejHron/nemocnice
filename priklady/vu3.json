@@ -6,7 +6,7 @@
   "pocet_lekaru": 2,
   "atestace": {
     "chirurgie": ["Adam", "Barbora", "Cyril", "Gabriela"],
-    "intenzivni_medicina": ["Gabriela"],
+    "intenzivní medicína": ["Gabriela"],
     "anesteziologie": ["Hana"]
   },
   "pravidla": [

@@ -1,7 +1,7 @@
 from collections import Counter
 from itertools import combinations
 
-SILA_PREFERENCE = 5
+SILA_PREFERENCE = 1
 
 
 class Solver:
@@ -28,11 +28,12 @@ class Solver:
                 yield from self.hledej(rozpis, delka, kontrola)
                 rozpis.pop()
 
-    def zacatky(self, minimum):
+    def zacatky(self, minimum, max_delka=4):
+        limit = min(max_delka, len(self.config.sloty))
         delka = 1
         while True:
             ukoly = list(self.hledej([], delka))
-            if len(ukoly) >= minimum or delka == len(self.config.sloty) or not ukoly:
+            if len(ukoly) >= minimum or delka >= limit or not ukoly:
                 return ukoly
             delka += 1
 
@@ -42,7 +43,7 @@ class Solver:
                  for slot in config.sloty]
         for slot, v, pocet in zip(config.sloty, volni, config.pocty):
             if len(v) < pocet:
-                return f"{slot[0]} {slot[1]}: k dispozici {len(v)} lékařů, potřeba {pocet}"
+                return f"{slot[0]} {slot[1]}: dostupných lékařů: {len(v)}, potřeba {pocet}"
         for pravidlo in config.pravidla:
             zprava = pravidlo.kontrola_predem(volni, config.sloty, config.pocty)
             if zprava:

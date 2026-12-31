@@ -1,10 +1,11 @@
 import json
 
 from calendar_slots import ShiftCalendar
-from rules import REGISTR, MaxShiftsPerWeek, NoDayAfterNight, OneShiftPerDay, zkontroluj_lekare
+from shift_rules import REGISTR, MaxConsecutiveDays, MaxShiftsPerWeek, NoDayAfterNight, OneShiftPerDay, zkontroluj_lekare
 from scoring import Scoring
 
 VYCHOZI_MAX_SLUZEB_TYDNE = 4
+VYCHOZI_MAX_DNI_PO_SOBE = 3
 
 
 class Config:
@@ -19,7 +20,8 @@ class Config:
             raise ValueError('atestace musí být objekt, například {"chirurgie": ["Adam"]}')
         for jmena in self.atestace.values():
             zkontroluj_lekare(jmena, self.lekari)
-        self.kalendar = ShiftCalendar(data["dny"], data["smeny"], data.get("tydny", 1))
+        self.kalendar = ShiftCalendar(data["dny"], data["smeny"], data.get("tydny", 1),
+                                      data.get("mesic"), data.get("od_dne", 1))
         self.smeny, self.dny, self.sloty = self.kalendar.smeny, self.kalendar.dny, self.kalendar.sloty
         if not self.lekari or not self.sloty:
             raise ValueError("chybí lékaři, dny nebo směny")
@@ -28,7 +30,7 @@ class Config:
             raise ValueError("pocet_lekaru musí být celé číslo od 1 do počtu lékařů")
         self.pocty = self.kalendar.pocty_na_sloty(pocet, data.get("vyjimky_poctu", []), len(self.lekari))
         self.nacti_preference(data.get("preference", {}))
-        self.vyrovnavat = data.get("vyrovnavat_sluzby", False)
+        self.vyrovnavat = data.get("vyrovnavat_sluzby", True)
         vahy = data.get("bodovani", {})
         self.bodovani = None
         if vahy is not False:
@@ -64,8 +66,14 @@ class Config:
         if self.bez_ochrany:
             self.max_tydne = None
         if self.max_tydne is not None:
-            dnu_v_tydnu = len(data["dny"]) if "tydny" in data else 7
-            self.pravidla.append(MaxShiftsPerWeek(self.max_tydne, dnu_v_tydnu * len(self.smeny)))
+            tydny_slotu = [self.kalendar.tyden[den] for den, _ in self.sloty]
+            self.pravidla.append(MaxShiftsPerWeek(self.max_tydne, tydny_slotu))
+        self.max_po_sobe = None if self.bez_ochrany else data.get("max_dni_po_sobe", VYCHOZI_MAX_DNI_PO_SOBE)
+        if self.max_po_sobe is not None:
+            if not isinstance(self.max_po_sobe, int) or self.max_po_sobe < 1:
+                raise ValueError("max_dni_po_sobe musí být celé číslo od 1, nebo null")
+            for lekar in self.lekari:
+                self.pravidla.append(MaxConsecutiveDays(lekar, self.max_po_sobe))
 
     def vytvor_pravidlo(self, cislo, zapis):
         if not isinstance(zapis, dict) or zapis.get("typ") not in REGISTR:

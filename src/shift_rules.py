@@ -23,7 +23,7 @@ class OneShiftPerDay(Rule):
             k_dispozici = set().union(*(volni[i] for i in indexy))
             potreba = sum(pocty[i] for i in indexy)
             if len(k_dispozici) < potreba:
-                return f"{den}: k dispozici {len(k_dispozici)} lékařů, potřeba {potreba}"
+                return f"{den}: dostupných lékařů: {len(k_dispozici)}, potřeba {potreba}"
 
     def smi(self, rozpis, skupina, sloty):
         den = sloty[len(rozpis)][0]
@@ -162,6 +162,8 @@ class ForbiddenTogether(Rule):
 
     def over(self, lekari, dny, smeny):
         zkontroluj_lekare(self.lekari, lekari)
+        if len(set(self.lekari)) < 2:
+            raise ValueError("nesmi_spolu vyžaduje aspoň dva různé lékaře")
         for den in self.dny or []:
             if den not in dny:
                 raise ValueError(f"den {den!r} není v seznamu dnů")
@@ -169,7 +171,7 @@ class ForbiddenTogether(Rule):
     def smi(self, rozpis, skupina, sloty):
         if self.dny is not None and sloty[len(rozpis)][0] not in self.dny:
             return True
-        return not set(self.lekari) <= set(skupina)
+        return len(set(self.lekari) & set(skupina)) < 2
 
 
 class MaxConsecutiveDays(Rule):
@@ -206,25 +208,26 @@ class MaxConsecutiveDays(Rule):
 
 
 class MaxShiftsPerWeek(Rule):
-    def __init__(self, max_sluzeb, slotu_v_tydnu):
+    def __init__(self, max_sluzeb, tydny_slotu):
         self.max_sluzeb = max_sluzeb
-        self.slotu_v_tydnu = slotu_v_tydnu
+        self.tydny_slotu = tydny_slotu
+        self.zacatky = [tydny_slotu.index(t) for t in tydny_slotu]
 
     def kontrola_predem(self, volni, sloty, pocty):
-        n = self.slotu_v_tydnu
-        for zacatek in range(0, len(sloty), n):
+        for tyden in dict.fromkeys(self.tydny_slotu):
+            indexy = [i for i, t in enumerate(self.tydny_slotu) if t == tyden]
             dny_lekare = {}
-            for (den, _), lekari in zip(sloty[zacatek:zacatek + n], volni[zacatek:zacatek + n]):
-                for lekar in lekari:
-                    dny_lekare.setdefault(lekar, set()).add(den)
+            for i in indexy:
+                for lekar in volni[i]:
+                    dny_lekare.setdefault(lekar, set()).add(sloty[i][0])
             kapacita = sum(min(self.max_sluzeb, len(dny)) for dny in dny_lekare.values())
-            potreba = sum(pocty[zacatek:zacatek + n])
+            potreba = sum(pocty[i] for i in indexy)
             if kapacita < potreba:
-                return (f"{zacatek // n + 1}. týden: lékaři zvládnou nejvýš {kapacita} služeb, "
+                return (f"{tyden}. týden: lékaři zvládnou nejvýš {kapacita} služeb, "
                         f"potřeba je {potreba} (limit {self.max_sluzeb} týdně na lékaře)")
 
     def smi(self, rozpis, skupina, sloty):
-        tento_tyden = rozpis[len(rozpis) - len(rozpis) % self.slotu_v_tydnu:]
+        tento_tyden = rozpis[self.zacatky[len(rozpis)]:]
         return all(sum(lekar in g for g in tento_tyden) < self.max_sluzeb for lekar in skupina)
 
 

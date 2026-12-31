@@ -10,6 +10,7 @@
   "vyrovnavat_sluzby": true,
   "bodovani": {"preference": 1, "rozdil_sluzeb": 5, "dny_po_sobe": 2},
   "preference": {"Ivan": "noc", "Jana": "den"},
+  "max_sluzeb_tydne": null,
   "pravidla": [
     {"typ": "jedna_sluzba_denne"},
     {"typ": "nedostupny", "lekar": "Adam", "dny": ["T2"]},

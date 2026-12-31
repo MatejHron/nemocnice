@@ -1,14 +1,58 @@
 {
-  "lekari": ["Adam", "Barbora", "Cyril", "David", "Eva"],
-  "dny": ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"],
-  "smeny": ["den", "noc"],
+  "lekari": [
+    "Adam",
+    "Barbora",
+    "Cyril",
+    "David",
+    "Eva",
+    "matej",
+    "dalsi"
+  ],
+  "dny": [
+    "Po",
+    "Ut",
+    "St",
+    "Ct",
+    "Pa",
+    "So",
+    "Ne"
+  ],
+  "smeny": [
+    "den",
+    "noc"
+  ],
+  "max_sluzeb_tydne": null,
   "pravidla": [
-    {"typ": "jedna_sluzba_denne"},
-    {"typ": "po_nocni_ne_denni"},
-    {"typ": "nedostupny", "lekar": "Adam", "dny": ["Po", "St"]},
-    {"typ": "nedostupny", "lekar": "Barbora", "dny": ["So", "Ne"]},
-    {"typ": "nedostupny", "lekar": "Cyril", "smena": "den"},
-    {"typ": "pocet_sluzeb", "lekar": "David", "min_sluzeb": 2},
-    {"typ": "pocet_sluzeb", "lekar": "Eva", "max_sluzeb": 3}
-  ]
+    {
+      "typ": "jedna_sluzba_denne"
+    },
+    {
+      "typ": "po_nocni_ne_denni"
+    },
+    {
+      "typ": "nedostupny",
+      "lekar": "Cyril",
+      "smena": "den"
+    },
+    {
+      "typ": "pocet_sluzeb",
+      "lekar": "David",
+      "min_sluzeb": 2
+    },
+    {
+      "typ": "pocet_sluzeb",
+      "lekar": "Eva",
+      "max_sluzeb": 3
+    }
+  ],
+  "mesic": "2026-12",
+  "od_dne": 1,
+  "pocet_lekaru": 2,
+  "vyjimky_poctu": [],
+  "atestace": {
+    "nevim": [
+      "matej"
+    ]
+  },
+  "max_dni_po_sobe": 3
 }

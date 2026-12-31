@@ -2,6 +2,7 @@
   "lekari": ["Adam", "Barbora", "Cyril", "David", "Eva"],
   "dny": ["Po", "Ut", "St", "Ct", "Pa", "So", "Ne"],
   "smeny": ["den", "noc"],
+  "max_sluzeb_tydne": null,
   "pravidla": [
     {"typ": "jedna_sluzba_denne"},
     {"typ": "po_nocni_ne_denni"},
